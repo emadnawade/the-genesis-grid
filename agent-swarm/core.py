@@ -59,18 +59,40 @@ def process_job(job_file):
         complete_job(job_file, {"research_summary": extracted_data})
         
     elif job_type == "engineering":
-        # First research, then engineer
+        # 1. Research
         research_data = synthesize_research(topic)
-        generated_code_path = generate_code(topic, research_data)
         
-        # Then review
-        passes_review, review_comments = review_code(generated_code_path)
+        # 2. Local Cortex Engine + Auto-Healer Loop
+        max_attempts = 3
+        generated_code_path = None
+        current_code = None
+        error_trace = None
         
-        complete_job(job_file, {
-            "generated_file": generated_code_path,
-            "passes_review": passes_review,
-            "review_comments": review_comments
-        })
+        for attempt in range(1, max_attempts + 1):
+            print(f"[SWARM] Engineering pass {attempt}/{max_attempts}")
+            generated_code_path, current_code = generate_code(topic, research_data, previous_code=current_code, error_trace=error_trace)
+            
+            if not generated_code_path:
+                fail_job(job_file, "Engineer failed to return code from Cortex.")
+                return
+
+            passes_review, review_comments = review_code(generated_code_path)
+            
+            if passes_review:
+                print(f"[SWARM] Code passed review on attempt {attempt}!")
+                complete_job(job_file, {
+                    "generated_file": generated_code_path,
+                    "passes_review": True,
+                    "review_comments": review_comments,
+                    "attempts": attempt
+                })
+                return
+            else:
+                print(f"[SWARM] Review failed. Passing stack trace to Healer...")
+                error_trace = review_comments
+                
+        # If we exhausted attempts
+        fail_job(job_file, f"Engineering failed after {max_attempts} attempts. Final review: {error_trace}")
         
     else:
         fail_job(job_file, f"Unknown job type: {job_type}")
