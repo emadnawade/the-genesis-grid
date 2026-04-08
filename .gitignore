@@ -1,0 +1,8 @@
+node_modules/
+.next/
+jobs/pending/
+jobs/completed/
+jobs/failed/
+jobs/completed_artifacts/
+*.exe
+__pycache__/
